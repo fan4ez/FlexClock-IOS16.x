@@ -564,6 +564,62 @@ static void FCRender(UIView *overlay, NSDate *date) {
 
 #pragma mark - Hooks
 
+
+#import <objc/message.h>
+#import <objc/runtime.h>
+#import <stdio.h>
+#import <stdlib.h>
+
+static void FCDumpClass(FILE *f, const char *name) {
+    Class c = objc_getClass(name);
+    fprintf(f, "== %s %s\n", name, c ? "found" : "MISSING");
+    if (!c) return;
+    unsigned n = 0;
+    Method *ms = class_copyMethodList(c, &n);
+    for (unsigned i = 0; i < n; i++) fprintf(f, "- %s\n", sel_getName(method_getName(ms[i])));
+    free(ms);
+    Ivar *iv = class_copyIvarList(c, &n);
+    for (unsigned i = 0; i < n; i++) fprintf(f, "ivar %s\n", ivar_getName(iv[i]));
+    free(iv);
+}
+
+static void FCDumpOnce(void) {
+    static BOOL done = NO;
+    if (done) return;
+    done = YES;
+    FILE *f = fopen("/var/mobile/fc-dump.txt", "w");
+    if (!f) return;
+    FCDumpClass(f, "CSProminentDisplayView");
+    FCDumpClass(f, "CSProminentTimeView");
+    FCDumpClass(f, "CSProminentSubtitleDateView");
+    fclose(f);
+}
+
+static UIView *FCFindTimeView(UIView *host) {
+    // FCDumpOnce();
+    const char *names[] = {"timeView", "_timeView", NULL};
+    for (int i = 0; names[i]; i++) {
+        SEL sel = sel_registerName(names[i]);
+        if ([host respondsToSelector:sel]) {
+            id v = ((id (*)(id, SEL))objc_msgSend)(host, sel);
+            if ([v isKindOfClass:[UIView class]]) return (UIView *)v;
+        }
+        Ivar iv = class_getInstanceVariable([host class], names[i]);
+        if (iv) {
+            id v = object_getIvar(host, iv);
+            if ([v isKindOfClass:[UIView class]]) return (UIView *)v;
+        }
+    }
+    return nil;
+}
+
+static NSDate *FCFindDate(UIView *host) {
+    SEL sel = sel_registerName("displayDate");
+    if (![host respondsToSelector:sel]) return nil;
+    id v = ((id (*)(id, SEL))objc_msgSend)(host, sel);
+    return [v isKindOfClass:[NSDate class]] ? (NSDate *)v : nil;
+}
+
 %hook CSProminentDisplayView
 
 - (void)layoutSubviews {
@@ -571,7 +627,7 @@ static void FCRender(UIView *overlay, NSDate *date) {
 
 	FCEnsureLoaded();
 
-	UIView *timeView = (UIView *)self.timeView;
+	UIView *timeView = FCFindTimeView((UIView *)self);
 	if (!timeView) return;
 
 	UIView *overlay = objc_getAssociatedObject(self, kOverlay);
@@ -599,9 +655,21 @@ static void FCRender(UIView *overlay, NSDate *date) {
 	overlay.hidden = NO;
 
 	CGRect target = [self convertRect:timeView.bounds fromView:timeView];
+        { static BOOL logged = YES;
+          if (!logged && target.size.height > 1) { logged = YES;
+            UIView *subv = nil; SEL ss = sel_registerName("subtitleView");
+            if ([self respondsToSelector:ss]) subv = ((id (*)(id, SEL))objc_msgSend)(self, ss);
+            FILE *lf = fopen("/var/mobile/fc-frames.txt", "w");
+            if (lf) {
+              fprintf(lf, "self.bounds %s\ntime.target %s\nsubtitle %s\nscreen %s\n",
+                [NSStringFromCGRect(self.bounds) UTF8String],
+                [NSStringFromCGRect(target) UTF8String],
+                subv ? [NSStringFromCGRect([self convertRect:subv.bounds fromView:subv]) UTF8String] : "nil",
+                [NSStringFromCGRect([UIScreen mainScreen].bounds) UTF8String]);
+              fclose(lf); } } }
 	if (!CGRectEqualToRect(overlay.frame, target)) overlay.frame = target;
 
-	NSDate *date = self.displayDate;
+	NSDate *date = FCFindDate((UIView *)self);
 	FCRender(overlay, date ? date : [NSDate date]);
 }
 
