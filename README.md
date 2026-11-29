@@ -1,3 +1,5 @@
+Fork of tr3tol/FlexClock with support for iOS 16.x (tested on iPhone X, iOS 16.7.16, Dopamine rootless)
+
 # FlexClock
 
 Replaces the iOS lock screen clock with images, and lets you install your own digit packs.
