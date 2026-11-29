@@ -7,7 +7,7 @@ Maintainer: tr3tol <https://github.com/tr3tol>
 Author: tr3tol <https://github.com/tr3tol>
 Section: Tweaks
 Homepage: https://github.com/tr3tol/FlexClock
-Depends: firmware (>= 18.0), firmware (<< 19.0), mobilesubstrate, preferenceloader
+Depends: firmware (>= 15.0), firmware (<< 19.0), mobilesubstrate, preferenceloader
 Icon: https://tr3tol.github.io/repo/assets/icon.png
 Depiction: https://tr3tol.github.io/repo/depictions/flexclock.html
 SileoDepiction: https://tr3tol.github.io/repo/depictions/flexclock.json

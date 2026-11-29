@@ -6,3 +6,6 @@ obj/
 Thumbs.db
 tools/
 __pycache__/
+.theos/
+packages/
+obj/
